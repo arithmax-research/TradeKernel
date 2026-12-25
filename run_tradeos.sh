@@ -1,62 +1,50 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# TradeKernel OS v3.0 — Pure C/C++20 Unified Build & Launch Script (Zero Python)
+# Usage:
+#   ./run_tradeos.sh            -> Build & boot x86_64 Bare-Metal TradeKernel (1920x1080 + VirtIO-Net)
+#   ./run_tradeos.sh --desktop  -> Build & launch Pure C++20 Native HiDPI Live-Data Trading Desktop
+#   ./run_tradeos.sh --bench    -> Build & run C++20 2M-tick lock-free HFT benchmark
 
-# TradeKernel OS Build and Run Script
+set -euo pipefail
+ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
+cd "${ROOT_DIR}"
 
-echo "=== TradeKernel OS Build System ==="
-echo
+MODE="${1:-os}"
 
-# Check if required tools are installed
-check_dependencies() {
-    echo "Checking dependencies..."
-    
-    if ! command -v gcc &> /dev/null; then
-        echo "Error: gcc not found. Please install build-essential."
-        echo "Run: sudo apt-get install build-essential"
+echo "============================================================"
+echo "  TradeKernel OS v3.0 — Pure C/C++20 Trading OS (Zero Python)"
+echo "============================================================"
+
+if [ "${MODE}" = "--bench" ]; then
+    make -C tradeos-linux
+    exec ./tradeos-linux/engine/tradeos-engine --ticks 2000000
+fi
+
+if [ "${MODE}" = "--desktop" ] || [ "${MODE}" = "--cockpit" ]; then
+    make -C tradeos-linux
+    shift || true
+    exec ./tradeos-linux/desktop/tradeos-desktop "$@"
+fi
+
+for tool in gcc g++ ld pkg-config grub-mkstandalone qemu-system-x86_64; do
+    if ! command -v "${tool}" >/dev/null 2>&1; then
+        echo "Error: required tool '${tool}' not found."
         exit 1
     fi
-    
-    if ! command -v nasm &> /dev/null; then
-        echo "Error: nasm not found. Please install nasm."
-        echo "Run: sudo apt-get install nasm"
-        exit 1
-    fi
-    
-    if ! command -v qemu-system-i386 &> /dev/null; then
-        echo "Error: qemu-system-i386 not found. Please install qemu."
-        echo "Run: sudo apt-get install qemu-system-x86"
-        exit 1
-    fi
-    
-    echo "All dependencies found!"
-    echo
-}
+done
 
-# Build the OS
-build_os() {
-    echo "Building TradeKernel OS..."
-    make clean
-    make all
-    
-    if [ $? -eq 0 ]; then
-        echo "Build successful!"
-        echo
-    else
-        echo "Build failed!"
-        exit 1
-    fi
-}
+echo "[1/2] Building Pure C++20 Live-Data Engine & Native Desktop..."
+make -C tradeos-linux
 
-# Run the OS in QEMU
-run_os() {
-    echo "Starting TradeKernel OS in QEMU..."
-    echo "Press Ctrl+Alt+G to release mouse from QEMU"
-    echo "Press Ctrl+Alt+2 for QEMU monitor, Ctrl+Alt+1 to return to OS"
-    echo "Press Ctrl+C in this terminal to quit QEMU"
-    echo
-    make run
-}
+echo "[2/2] Building x86_64 UEFI Bare-Metal TradeKernel (1920x1080 + VirtIO-Net)..."
+make -C kernel64
 
-# Main execution
-check_dependencies
-build_os
-run_os
+echo ""
+echo "Launching TradeKernel OS v3.0 in QEMU..."
+echo "  - Seamless absolute mouse (no grab needed!) + [:: Applications] Grid (F1)"
+echo "  - Real VirtIO-Net PCIe DMA driver: try 'ifconfig' or 'ping' in Terminal!"
+echo "  - For live Binance/Coinbase internet feeds on native Linux: ./run_tradeos.sh --desktop"
+echo ""
+
+shift || true
+exec ./kernel64/run_qemu.sh "$@"
